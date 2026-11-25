@@ -49,6 +49,11 @@ struct PaintForm: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    previewCard
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
                 detailsSection
                 colorSection
                 photosSection
@@ -100,6 +105,23 @@ struct PaintForm: View {
     }
 
     // MARK: Sections
+
+    /// Live preview of how the paint's card will look, updating as fields change.
+    private var previewCard: some View {
+        let trimmedName = colorName.trimmingCharacters(in: .whitespaces)
+        let subtitle = [brand, code]
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+        return PaintCard(name: trimmedName.isEmpty ? "New Paint" : trimmedName,
+                         subtitle: subtitle,
+                         sheen: sheen.rawValue,
+                         room: room?.displayName,
+                         rgb: RGB(swatch),
+                         minHeight: 150)
+            .animation(.snappy, value: RGB(swatch))
+            .accessibilityLabel("Preview")
+    }
 
     private var detailsSection: some View {
         Section("Paint Details") {

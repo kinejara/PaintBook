@@ -19,6 +19,7 @@ struct ContentView: View {
     @State private var roomFilter: Room?
     @State private var sheenFilter: Sheen?
     @AppStorage(SettingsKey.paintSort) private var paintSort: PaintSort = .newest
+    @AppStorage(SettingsKey.paintLayout) private var layout: PaintLayout = .grid
 
     private var isFiltering: Bool {
         roomFilter != nil || sheenFilter != nil
@@ -37,16 +38,13 @@ struct ContentView: View {
 
     var body: some View {
         NavigationViewWrapper {
-            List {
-                ForEach(filteredPaints) { paint in
-                    NavigationLink {
-                        PaintDetailView(paint: paint)
-                    } label: {
-                        PaintRow(paint: paint)
-                    }
+            Group {
+                switch layout {
+                case .grid: cardGrid
+                case .list: paintList
                 }
-                .onDelete(perform: deletePaints)
             }
+            .animation(.snappy, value: filteredPaints.map(\.persistentModelID))
             .overlay { emptyState }
             .navigationTitle("Paints")
             .searchable(text: $searchText, prompt: "Name, brand, code or room")
@@ -55,8 +53,10 @@ struct ContentView: View {
 #endif
             .toolbar {
 #if os(iOS)
-                ToolbarItem(placement: .topBarLeading) {
-                    EditButton()
+                if layout == .list {
+                    ToolbarItem(placement: .topBarLeading) {
+                        EditButton()
+                    }
                 }
 #endif
                 ToolbarItem {
@@ -90,6 +90,42 @@ struct ContentView: View {
         }
     }
 
+    private var cardGrid: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                ForEach(filteredPaints) { paint in
+                    if paint.modelContext != nil && !paint.isDeleted {
+                        NavigationLink {
+                            PaintDetailView(paint: paint)
+                        } label: {
+                            PaintCard(paint: paint)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                withAnimation { modelContext.delete(paint) }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding()
+        }
+    }
+
+    private var paintList: some View {
+        List {
+            ForEach(filteredPaints) { paint in
+                NavigationLink {
+                    PaintDetailView(paint: paint)
+                } label: {
+                    PaintRow(paint: paint)
+                }
+            }
+            .onDelete(perform: deletePaints)
+        }
+    }
+
     @ViewBuilder
     private var emptyState: some View {
         if paints.isEmpty {
@@ -113,6 +149,13 @@ struct ContentView: View {
 
     private var filterMenu: some View {
         Menu {
+            Picker("Layout", selection: $layout) {
+                ForEach(PaintLayout.allCases) { layout in
+                    Label(layout.rawValue, systemImage: layout.systemImage).tag(layout)
+                }
+            }
+            .pickerStyle(.inline)
+            Divider()
             Picker("Sort By", selection: $paintSort) {
                 ForEach(PaintSort.allCases) { sort in
                     Text(sort.rawValue).tag(sort)
@@ -136,7 +179,7 @@ struct ContentView: View {
                 Button("Clear Filters", systemImage: "xmark") { clearFilters() }
             }
         } label: {
-            Label("Sort and Filter", systemImage: isFiltering
+            Label("View Options", systemImage: isFiltering
                   ? "line.3.horizontal.decrease.circle.fill"
                   : "line.3.horizontal.decrease.circle")
         }

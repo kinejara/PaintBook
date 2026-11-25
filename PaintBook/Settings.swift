@@ -12,6 +12,21 @@ enum SettingsKey {
     static let defaultBase = "defaultBase"
     static let paintSort = "paintSort"
     static let paperSize = "paperSize"
+    static let paintLayout = "paintLayout"
+}
+
+enum PaintLayout: String, CaseIterable, Identifiable {
+    case grid = "Cards"
+    case list = "List"
+
+    var id: Self { self }
+
+    var systemImage: String {
+        switch self {
+        case .grid: "square.grid.2x2"
+        case .list: "list.bullet"
+        }
+    }
 }
 
 /// Reads settings outside of views (where @AppStorage isn't available).

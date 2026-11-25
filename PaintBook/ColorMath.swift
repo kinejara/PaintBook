@@ -33,6 +33,12 @@ nonisolated struct RGB: Equatable, Hashable, Sendable {
         return String(format: "#%02X%02X%02X", byte(red), byte(green), byte(blue))
     }
 
+    /// "46, 59, 79"
+    var rgbText: String {
+        func byte(_ v: Double) -> Int { Int((min(max(v, 0), 1) * 255).rounded()) }
+        return "\(byte(red)), \(byte(green)), \(byte(blue))"
+    }
+
     /// CIE L*a*b* (D65), used for perceptual colour distance.
     var lab: (l: Double, a: Double, b: Double) {
         func linear(_ c: Double) -> Double {
