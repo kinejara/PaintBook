@@ -98,7 +98,7 @@ struct PaintForm: View {
                     .ignoresSafeArea()
             }
 #endif
-            .newRoomAlert(isPresented: $showingNewRoom) { newRoom in
+            .newRoomSheet(isPresented: $showingNewRoom) { newRoom in
                 room = newRoom
             }
         }
@@ -117,6 +117,7 @@ struct PaintForm: View {
                          subtitle: subtitle,
                          sheen: sheen.rawValue,
                          room: room?.displayName,
+                         roomIcon: room?.icon ?? RoomIcon.defaultIcon,
                          rgb: RGB(swatch),
                          minHeight: 150)
             .animation(.snappy, value: RGB(swatch))
@@ -205,7 +206,7 @@ struct PaintForm: View {
             Picker("Room", selection: $room) {
                 Text("None").tag(nil as Room?)
                 ForEach(rooms.live) { room in
-                    Text(room.displayName).tag(room as Room?)
+                    Label(room.displayName, systemImage: room.icon).tag(room as Room?)
                 }
             }
             Button("New Room…", systemImage: "plus") { showingNewRoom = true }

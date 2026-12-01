@@ -10,7 +10,7 @@ struct RoomsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Room.name) private var rooms: [Room]
     @State private var showingNewRoom = false
-    @State private var roomToRename: Room?
+    @State private var roomToEdit: Room?
 
     var body: some View {
         NavigationStack {
@@ -22,11 +22,11 @@ struct RoomsView: View {
                         RoomRow(room: room)
                     }
                     .swipeActions(edge: .leading) {
-                        Button("Rename", systemImage: "pencil") { roomToRename = room }
-                            .tint(.blue)
+                        Button("Edit", systemImage: "pencil") { roomToEdit = room }
+                            .tint(.accentColor)
                     }
                     .contextMenu {
-                        Button("Rename", systemImage: "pencil") { roomToRename = room }
+                        Button("Edit Room", systemImage: "pencil") { roomToEdit = room }
                     }
                 }
                 .onDelete(perform: deleteRooms)
@@ -53,8 +53,8 @@ struct RoomsView: View {
                     }
                 }
             }
-            .newRoomAlert(isPresented: $showingNewRoom)
-            .renameRoomAlert(room: $roomToRename)
+            .newRoomSheet(isPresented: $showingNewRoom)
+            .editRoomSheet(room: $roomToEdit)
         }
     }
 
@@ -79,30 +79,27 @@ private struct RoomRow: View {
     }
 
     private var content: some View {
-        HStack(spacing: 12) {
-            // Up to 5 overlapping swatches of the room's paints
-            HStack(spacing: -10) {
-                ForEach(room.sortedPaints.prefix(5)) { paint in
-                    SwatchView(color: paint.swatch, cornerRadius: 12)
-                        .frame(width: 24, height: 24)
+        let paints = room.sortedPaints
+        return VStack(alignment: .leading, spacing: 10) {
+            PaletteStrip(colors: paints.prefix(8).map(\.swatch))
+            HStack(spacing: 10) {
+                RoomIconBadge(icon: room.icon)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(room.displayName).font(.headline)
+                    Text(paints.count == 1 ? "1 paint" : "\(paints.count) paints")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .frame(minWidth: 24, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(room.displayName).font(.headline)
-                Text(room.sortedPaints.count == 1 ? "1 paint" : "\(room.sortedPaints.count) paints")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
         }
+        .padding(.vertical, 6)
     }
 }
 
 struct RoomDetailView: View {
     let room: Room
     @State private var showingNewPaint = false
-    @State private var roomToRename: Room?
+    @State private var roomToEdit: Room?
 
     var body: some View {
         if room.modelContext == nil || room.isDeleted {
@@ -114,6 +111,26 @@ struct RoomDetailView: View {
 
     private var details: some View {
         List {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    PaletteStrip(colors: room.sortedPaints.map(\.swatch), height: 72, cornerRadius: 14)
+                    HStack(spacing: 10) {
+                        RoomIconBadge(icon: room.icon, size: 40)
+                        Text(room.sortedPaints.count == 1 ? "1 paint" : "\(room.sortedPaints.count) paints")
+                            .font(.headline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+
+            if room.sortedPaints.isEmpty {
+                Section {
+                    Text("Tap + to add a paint, or pick this room when editing a paint.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             ForEach(room.sortedPaints) { paint in
                 NavigationLink {
                     PaintDetailView(paint: paint)
@@ -134,17 +151,10 @@ struct RoomDetailView: View {
                              paints: room.sortedPaints.map(\.snapshot))
             }
         }
-        .overlay {
-            if room.paints.isEmpty {
-                ContentUnavailableView("No Paints in \(room.displayName)",
-                                       systemImage: "paintpalette",
-                                       description: Text("Tap + to add one, or pick this room when editing a paint."))
-            }
-        }
         .navigationTitle(room.displayName)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Rename") { roomToRename = room }
+                Button("Edit") { roomToEdit = room }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -157,6 +167,6 @@ struct RoomDetailView: View {
         .sheet(isPresented: $showingNewPaint) {
             PaintForm(room: room)
         }
-        .renameRoomAlert(room: $roomToRename)
+        .editRoomSheet(room: $roomToEdit)
     }
 }

@@ -165,7 +165,7 @@ struct ContentView: View {
             Picker("Room", selection: $roomFilter) {
                 Text("All Rooms").tag(nil as Room?)
                 ForEach(rooms.live) { room in
-                    Text(room.displayName).tag(room as Room?)
+                    Label(room.displayName, systemImage: room.icon).tag(room as Room?)
                 }
             }
             Picker("Sheen", selection: $sheenFilter) {

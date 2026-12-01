@@ -12,6 +12,11 @@ import ImageIO
 import UniformTypeIdentifiers
 import SwiftData
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 @testable import PaintBook
 
 // MARK: - Colour
@@ -143,6 +148,29 @@ struct ModelTests {
     }
 }
 
+// MARK: - Room icons
+
+struct RoomIconTests {
+    @Test func everyOfferedIconExists() {
+        for name in RoomIcon.all {
+#if canImport(UIKit)
+            #expect(UIImage(systemName: name) != nil, "Missing SF Symbol: \(name)")
+#else
+            #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil, "Missing SF Symbol: \(name)")
+#endif
+        }
+    }
+
+    @Test func suggestsIconsFromRoomNames() {
+        #expect(RoomIcon.suggested(for: "Kitchen") == "fork.knife")
+        #expect(RoomIcon.suggested(for: "Guest Bedroom") == "bed.double")
+        #expect(RoomIcon.suggested(for: "Kids' Bathroom") == "bathtub") // bath wins over kid
+        #expect(RoomIcon.suggested(for: "Front Porch") == "tree")
+        #expect(RoomIcon.suggested(for: "Room 3") == nil)
+        #expect(RoomIcon.all.contains { $0 == RoomIcon.suggested(for: "Office") })
+    }
+}
+
 // MARK: - Backup, CSV and sorting
 
 @MainActor
@@ -154,7 +182,7 @@ struct BackupTests {
     }
 
     private func seed(_ context: ModelContext) throws {
-        let kitchen = Room(name: "Kitchen")
+        let kitchen = Room(name: "Kitchen", icon: "fork.knife")
         context.insert(kitchen)
         let naval = Paint()
         context.insert(naval)
@@ -185,6 +213,7 @@ struct BackupTests {
         #expect(naval.sheen == .satin)
         #expect(naval.swatchRGB.hex == RGB(red: 0.18, green: 0.23, blue: 0.31).hex)
         #expect(naval.room?.name == "Kitchen")
+        #expect(naval.room?.icon == "fork.knife")
         #expect(naval.photos.first?.data == Data([1, 2, 3]))
     }
 
@@ -201,6 +230,18 @@ struct BackupTests {
         #expect(try context.fetchCount(FetchDescriptor<Paint>()) == 2)
         #expect(try context.fetchCount(FetchDescriptor<Room>()) == 1)
         #expect(try context.fetchCount(FetchDescriptor<PaintPhoto>()) == 1)
+    }
+
+    @Test func backupsWithoutRoomIconsGetTheDefault() throws {
+        let json = """
+        {"version": 1, "exportedAt": 0,
+         "rooms": [{"id": "r1", "name": "Den", "createdAt": 0}],
+         "paints": []}
+        """
+        let context = try makeContext()
+        try LibraryBackup.restore(Data(json.utf8), into: context, replacing: false)
+        let room = try #require(try context.fetch(FetchDescriptor<Room>()).first)
+        #expect(room.icon == RoomIcon.defaultIcon)
     }
 
     @Test func rejectsFilesThatAreNotBackups() {

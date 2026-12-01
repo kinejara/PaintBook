@@ -109,7 +109,7 @@ struct PaintDetailView: View {
                 InfoChip(text: paint.sheen.rawValue)
                 InfoChip(text: paint.base.rawValue)
                 if let room = paint.room {
-                    InfoChip(text: room.displayName, systemImage: "house")
+                    InfoChip(text: room.displayName, systemImage: room.icon)
                 }
             }
             .padding(.top, 6)

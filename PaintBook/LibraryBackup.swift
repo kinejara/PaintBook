@@ -37,7 +37,7 @@ enum LibraryBackup {
         let roomRecords = rooms.map { room -> RoomRecord in
             let id = UUID().uuidString
             roomIDs[room.persistentModelID] = id
-            return RoomRecord(id: id, name: room.name, createdAt: room.createdAt)
+            return RoomRecord(id: id, name: room.name, createdAt: room.createdAt, icon: room.icon)
         }
 
         let paintRecords = paints.map { paint in
@@ -91,7 +91,7 @@ enum LibraryBackup {
             if let existing = roomsByName[record.name] {
                 roomsByID[record.id] = existing
             } else {
-                let room = Room(name: record.name)
+                let room = Room(name: record.name, icon: record.icon ?? RoomIcon.defaultIcon)
                 room.createdAt = record.createdAt
                 context.insert(room)
                 roomsByName[record.name] = room
@@ -177,6 +177,7 @@ private nonisolated struct RoomRecord: Codable {
     var id: String
     var name: String
     var createdAt: Date
+    var icon: String? // added after format 1 shipped; older backups don't have it
 }
 
 private nonisolated struct PaintRecord: Codable {

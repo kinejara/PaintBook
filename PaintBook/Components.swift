@@ -43,6 +43,7 @@ struct PaintCard: View {
     var subtitle: String
     var sheen: String
     var room: String?
+    var roomIcon: String = RoomIcon.defaultIcon
     var rgb: RGB
     var minHeight: CGFloat = 140
 
@@ -53,7 +54,7 @@ struct PaintCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             if let room {
-                Label(room, systemImage: "house")
+                Label(room, systemImage: roomIcon)
                     .font(.caption2.weight(.semibold))
                     .labelStyle(.titleAndIcon)
                     .opacity(0.85)
@@ -96,6 +97,7 @@ extension PaintCard {
                   subtitle: paint.subtitle,
                   sheen: paint.sheen.rawValue,
                   room: paint.room?.displayName,
+                  roomIcon: paint.room?.icon ?? RoomIcon.defaultIcon,
                   rgb: paint.swatchRGB)
     }
 }
@@ -196,73 +198,163 @@ struct PaintRow: View {
     }
 }
 
-/// Adds an alert that asks for a room name and saves the new room.
-private struct NewRoomAlert: ViewModifier {
-    @Binding var isPresented: Bool
-    var onCreate: (Room) -> Void
+/// Sheet for creating a room or editing one: name plus an icon.
+struct RoomEditor: View {
+    /// The room to edit, or nil to create a new one.
+    var room: Room?
+    var onCreate: (Room) -> Void = { _ in }
 
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
-    @State private var name = ""
+
+    @State private var name: String
+    @State private var icon: String
+    /// Once the person taps an icon, stop suggesting one from the name.
+    @State private var pickedIcon: Bool
+
+    init(room: Room? = nil, onCreate: @escaping (Room) -> Void = { _ in }) {
+        self.room = room
+        self.onCreate = onCreate
+        _name = State(initialValue: room?.name ?? "")
+        _icon = State(initialValue: room?.icon ?? RoomIcon.defaultIcon)
+        _pickedIcon = State(initialValue: room != nil)
+    }
 
     private var trimmedName: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    func body(content: Content) -> some View {
-        content.alert("New Room", isPresented: $isPresented) {
-            TextField("Name", text: $name)
-            Button("Cancel", role: .cancel) { name = "" }
-            // Alerts don't refresh a button's disabled state while typing,
-            // so an empty name is ignored here instead.
-            Button("Add") {
-                guard !trimmedName.isEmpty else { return }
-                let room = Room(name: trimmedName)
-                modelContext.insert(room)
-                onCreate(room)
-                name = ""
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 14) {
+                        RoomIconBadge(icon: icon, size: 44)
+                        TextField("Name, for example Kitchen", text: $name)
+                            .font(.title3)
+                    }
+                }
+
+                Section("Icon") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 10)], spacing: 10) {
+                        ForEach(RoomIcon.all, id: \.self) { symbol in
+                            Button {
+                                icon = symbol
+                                pickedIcon = true
+                            } label: {
+                                Image(systemName: symbol)
+                                    .font(.title3)
+                                    .frame(width: 46, height: 46)
+                                    .foregroundStyle(icon == symbol ? Color.white : Color.primary)
+                                    .background(icon == symbol ? Color.accentColor : Color.secondary.opacity(0.12),
+                                                in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(symbol.replacingOccurrences(of: ".", with: " "))
+                            .accessibilityAddTraits(icon == symbol ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
             }
-        } message: {
-            Text("For example Kitchen or Guest Bedroom.")
+            .formStyle(.grouped)
+            .navigationTitle(room == nil ? "New Room" : "Edit Room")
+#if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+#endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(room == nil ? "Add" : "Save", action: save)
+                        .disabled(trimmedName.isEmpty)
+                }
+            }
+            .onChange(of: name) { _, name in
+                if !pickedIcon, let suggestion = RoomIcon.suggested(for: name) {
+                    withAnimation(.snappy) { icon = suggestion }
+                }
+            }
         }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func save() {
+        if let room {
+            room.name = trimmedName
+            room.icon = icon
+        } else {
+            let room = Room(name: trimmedName, icon: icon)
+            modelContext.insert(room)
+            onCreate(room)
+        }
+        dismiss()
     }
 }
 
-/// Adds an alert that renames `room` while it's set, prefilled with the current name.
-private struct RenameRoomAlert: ViewModifier {
-    @Binding var room: Room?
-    @State private var name = ""
+/// A room's icon in an accent-tinted circle.
+struct RoomIconBadge: View {
+    let icon: String
+    var size: CGFloat = 36
 
-    private var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    var body: some View {
+        Image(systemName: icon)
+            .font(.system(size: size * 0.45, weight: .semibold))
+            .foregroundStyle(Color.accentColor)
+            .frame(width: size, height: size)
+            .background(Color.accentColor.opacity(0.14), in: Circle())
+            .accessibilityHidden(true)
     }
+}
 
-    func body(content: Content) -> some View {
-        content
-            .alert("Rename Room", isPresented: Binding(
-                get: { room != nil },
-                set: { if !$0 { room = nil } }
-            )) {
-                TextField("Name", text: $name)
-                Button("Cancel", role: .cancel) {}
-                // An empty name is ignored (alerts don't refresh a disabled state while typing).
-                Button("Save") {
-                    guard !trimmedName.isEmpty else { return }
-                    room?.name = trimmedName
+/// The room's paint colours side by side, like a palette strip.
+struct PaletteStrip: View {
+    let colors: [Color]
+    var height: CGFloat = 44
+    var cornerRadius: CGFloat = 10
+
+    var body: some View {
+        Group {
+            if colors.isEmpty {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .overlay {
+                        Text("No paints yet")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+            } else {
+                HStack(spacing: 0) {
+                    ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
+                        Rectangle().fill(color)
+                    }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(.secondary.opacity(0.25))
+                )
             }
-            .onChange(of: room, initial: true) { _, room in
-                name = room?.name ?? ""
-            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
     }
 }
 
 extension View {
-    func renameRoomAlert(room: Binding<Room?>) -> some View {
-        modifier(RenameRoomAlert(room: room))
+    /// Presents the room editor to create a new room.
+    func newRoomSheet(isPresented: Binding<Bool>,
+                      onCreate: @escaping (Room) -> Void = { _ in }) -> some View {
+        sheet(isPresented: isPresented) {
+            RoomEditor(onCreate: onCreate)
+        }
     }
 
-    func newRoomAlert(isPresented: Binding<Bool>,
-                      onCreate: @escaping (Room) -> Void = { _ in }) -> some View {
-        modifier(NewRoomAlert(isPresented: isPresented, onCreate: onCreate))
+    /// Presents the room editor for `room` while it's set.
+    func editRoomSheet(room: Binding<Room?>) -> some View {
+        sheet(item: room) { room in
+            RoomEditor(room: room)
+        }
     }
 }
