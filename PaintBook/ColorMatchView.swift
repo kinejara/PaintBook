@@ -42,71 +42,76 @@ struct ColorMatchView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    if let image {
-                        SamplingImage(image: image, point: samplePoint) { point in
-                            samplePoint = point
-                            sample = ImageLoader.averageColor(in: image, at: point)
+                Group {
+                    Section {
+                        if let image {
+                            SamplingImage(image: image, point: samplePoint) { point in
+                                samplePoint = point
+                                sample = ImageLoader.averageColor(in: image, at: point)
+                            }
+                            .frame(height: 320)
+                            .listRowInsets(EdgeInsets())
+                        } else {
+                            ContentUnavailableView("Choose a Photo",
+                                                   systemImage: "eyedropper",
+                                                   description: Text("Pick a photo of a wall or paint chip, then tap or drag on it to sample the color."))
                         }
-                        .frame(height: 320)
-                        .listRowInsets(EdgeInsets())
-                    } else {
-                        ContentUnavailableView("Choose a Photo",
-                                               systemImage: "eyedropper",
-                                               description: Text("Pick a photo of a wall or paint chip, then tap or drag on it to sample the color."))
+                    } footer: {
+                        if image != nil {
+                            Text("Tap or drag to move the sampler. Daylight without flash gives the truest color.")
+                        }
                     }
-                } footer: {
-                    if image != nil {
-                        Text("Tap or drag to move the sampler. Daylight without flash gives the truest color.")
-                    }
-                }
 
-                Section("Source") {
-                    PhotosPicker(selection: $pickerItem, matching: .images) {
-                        Label("Photo Library", systemImage: "photo.on.rectangle")
-                    }
-#if os(iOS)
-                    if CameraPicker.isAvailable {
-                        Button("Take Photo", systemImage: "camera") { showingCamera = true }
-                    }
-#endif
-                    if !suggestedPhotos.isEmpty {
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 8) {
-                                ForEach(Array(suggestedPhotos.enumerated()), id: \.offset) { _, data in
-                                    Button {
-                                        Task { await load(data) }
-                                    } label: {
-                                        PhotoThumbnail(data: data, size: 56)
+                    Section("Source") {
+                        PhotosPicker(selection: $pickerItem, matching: .images) {
+                            Label("Photo Library", systemImage: "photo.on.rectangle")
+                        }
+    #if os(iOS)
+                        if CameraPicker.isAvailable {
+                            Button("Take Photo", systemImage: "camera") { showingCamera = true }
+                        }
+    #endif
+                        if !suggestedPhotos.isEmpty {
+                            ScrollView(.horizontal) {
+                                HStack(spacing: 8) {
+                                    ForEach(Array(suggestedPhotos.enumerated()), id: \.offset) { _, data in
+                                        Button {
+                                            Task { await load(data) }
+                                        } label: {
+                                            PhotoThumbnail(data: data, size: 56)
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
                                 }
                             }
                         }
                     }
-                }
 
-                if let sample {
-                    Section("Sampled Color") {
-                        HStack(spacing: 12) {
-                            SwatchView(color: sample.color)
-                                .frame(width: 56, height: 56)
-                            Text(sample.hex)
-                                .font(.title3.monospaced())
+                    if let sample {
+                        Section("Sampled Color") {
+                            HStack(spacing: 12) {
+                                SwatchView(color: sample.color)
+                                    .frame(width: 56, height: 56)
+                                Text(sample.hex)
+                                    .font(.title3.monospaced())
+                            }
+                        }
+
+                        Section("Closest in Your Library") {
+                            if matches.isEmpty {
+                                Text("Add some paints to compare against.")
+                                    .foregroundStyle(.secondary)
+                            }
+                            ForEach(matches) { match in
+                                matchRow(match)
+                            }
                         }
                     }
-
-                    Section("Closest in Your Library") {
-                        if matches.isEmpty {
-                            Text("Add some paints to compare against.")
-                                .foregroundStyle(.secondary)
-                        }
-                        ForEach(matches) { match in
-                            matchRow(match)
-                        }
-                    }
                 }
+                .appRowBackground()
             }
+            .readableWidth()
+            .appBackground(glow: false)
             .navigationTitle("Match a Color")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -15,21 +15,24 @@ struct RoomsView: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(rooms.live) { room in
-                    NavigationLink {
-                        RoomDetailView(room: room)
-                    } label: {
-                        RoomRow(room: room)
+                Group {
+                    ForEach(rooms.live) { room in
+                        NavigationLink {
+                            RoomDetailView(room: room)
+                        } label: {
+                            RoomRow(room: room)
+                        }
+                        .swipeActions(edge: .leading) {
+                            Button("Edit", systemImage: "pencil") { roomToEdit = room }
+                                .tint(.accentColor)
+                        }
+                        .contextMenu {
+                            Button("Edit Room", systemImage: "pencil") { roomToEdit = room }
+                        }
                     }
-                    .swipeActions(edge: .leading) {
-                        Button("Edit", systemImage: "pencil") { roomToEdit = room }
-                            .tint(.accentColor)
-                    }
-                    .contextMenu {
-                        Button("Edit Room", systemImage: "pencil") { roomToEdit = room }
-                    }
+                    .onDelete(perform: deleteRooms)
                 }
-                .onDelete(perform: deleteRooms)
+                .appRowBackground()
             }
             .overlay {
                 if rooms.isEmpty {
@@ -38,6 +41,8 @@ struct RoomsView: View {
                                            description: Text("Add rooms to group the paints used in each space."))
                 }
             }
+            .readableWidth()
+            .appBackground()
             .navigationTitle("Rooms")
             .toolbar {
 #if os(iOS)
@@ -111,46 +116,51 @@ struct RoomDetailView: View {
 
     private var details: some View {
         List {
-            Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    PaletteStrip(colors: room.sortedPaints.map(\.swatch), height: 72, cornerRadius: 14)
-                    HStack(spacing: 10) {
-                        RoomIconBadge(icon: room.icon, size: 40)
-                        Text(room.sortedPaints.count == 1 ? "1 paint" : "\(room.sortedPaints.count) paints")
-                            .font(.headline)
+            Group {
+                Section {
+                    VStack(alignment: .leading, spacing: 12) {
+                        PaletteStrip(colors: room.sortedPaints.map(\.swatch), height: 72, cornerRadius: 14)
+                        HStack(spacing: 10) {
+                            RoomIconBadge(icon: room.icon, size: 40)
+                            Text(room.sortedPaints.count == 1 ? "1 paint" : "\(room.sortedPaints.count) paints")
+                                .font(.headline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+
+                if room.sortedPaints.isEmpty {
+                    Section {
+                        Text("Tap + to add a paint, or pick this room when editing a paint.")
                             .foregroundStyle(.secondary)
                     }
                 }
-                .padding(.vertical, 6)
-            }
 
-            if room.sortedPaints.isEmpty {
-                Section {
-                    Text("Tap + to add a paint, or pick this room when editing a paint.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            ForEach(room.sortedPaints) { paint in
-                NavigationLink {
-                    PaintDetailView(paint: paint)
-                } label: {
-                    PaintRow(paint: paint, showsRoom: false)
-                }
-                .swipeActions {
-                    Button("Remove", systemImage: "minus.circle") {
-                        withAnimation { paint.room = nil }
+                ForEach(room.sortedPaints) { paint in
+                    NavigationLink {
+                        PaintDetailView(paint: paint)
+                    } label: {
+                        PaintRow(paint: paint, showsRoom: false)
                     }
-                    .tint(.orange)
+                    .swipeActions {
+                        Button("Remove", systemImage: "minus.circle") {
+                            withAnimation { paint.room = nil }
+                        }
+                        .tint(.orange)
+                    }
+                }
+
+                if !room.paints.isEmpty {
+                    ShareSection(text: room.shareSummary,
+                                 title: room.displayName,
+                                 paints: room.sortedPaints.map(\.snapshot))
                 }
             }
-
-            if !room.paints.isEmpty {
-                ShareSection(text: room.shareSummary,
-                             title: room.displayName,
-                             paints: room.sortedPaints.map(\.snapshot))
-            }
+            .appRowBackground()
         }
+        .readableWidth()
+        .appBackground(glow: false)
         .navigationTitle(room.displayName)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

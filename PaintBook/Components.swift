@@ -102,6 +102,97 @@ extension PaintCard {
     }
 }
 
+/// A paint sample chip for the stacked layout. The name and code sit along the top
+/// edge, because that strip is all that shows when the next chip overlaps it.
+struct PaintChip: View {
+    let paint: Paint
+
+    static let height: CGFloat = 150
+    /// How much of each chip the next one covers.
+    static let overlap: CGFloat = 82
+    /// Narrowest a chip gets before the stack drops to fewer columns.
+    static let minColumnWidth: CGFloat = 340
+
+    /// Number of side-by-side stacks for a screen width (32pt padding, 20pt between stacks).
+    /// iPhone and a closed iPhone Duo: 1. Unfolded Duo: 2. iPad landscape: 3.
+    static func columnCount(forWidth width: CGFloat) -> Int {
+        max(1, Int((width - 32 + 20) / (minColumnWidth + 20)))
+    }
+
+    var body: some View {
+        let rgb = paint.swatchRGB
+        let foreground: Color = rgb.isLight ? Color.black.opacity(0.82) : .white
+
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(paint.displayName)
+                        .font(.title3.weight(.semibold))
+                        .lineLimit(1)
+                    if !paint.brand.isEmpty {
+                        Text(paint.brand)
+                            .font(.subheadline)
+                            .opacity(0.85)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                if !paint.code.isEmpty {
+                    // Like the printed number on a store chip.
+                    Text(paint.code)
+                        .font(.caption.weight(.bold).monospaced())
+                        .foregroundStyle(Color.black.opacity(0.75))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 8) {
+                Text(paint.sheen.rawValue.uppercased())
+                    .font(.caption2.weight(.bold))
+                    .kerning(0.5)
+                if let room = paint.room {
+                    Label(room.displayName, systemImage: room.icon)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Text(rgb.hex)
+                    .font(.caption.monospaced())
+            }
+            .opacity(0.85)
+        }
+        .foregroundStyle(foreground)
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .topLeading)
+        .background(rgb.color, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(.white.opacity(rgb.isLight ? 0 : 0.12))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(.black.opacity(rgb.isLight ? 0.1 : 0))
+        )
+        // Shadow cast upward onto the chip underneath.
+        .shadow(color: .black.opacity(0.18), radius: 8, y: -3)
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Lifts a chip slightly while it's pressed, like pulling it out of the deck.
+struct ChipPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .offset(y: configuration.isPressed ? -10 : 0)
+            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
+    }
+}
+
 /// A rounded label used for sheen, base and room on the detail screen.
 struct InfoChip: View {
     let text: String
@@ -110,12 +201,17 @@ struct InfoChip: View {
     var body: some View {
         Group {
             if let systemImage {
-                Label(text, systemImage: systemImage)
+                HStack(spacing: 5) {
+                    Image(systemName: systemImage)
+                    Text(text)
+                }
             } else {
                 Text(text)
             }
         }
         .font(.subheadline.weight(.semibold))
+        .lineLimit(1)
+        .fixedSize()
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(.ultraThinMaterial, in: Capsule())
@@ -227,37 +323,42 @@ struct RoomEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    HStack(spacing: 14) {
-                        RoomIconBadge(icon: icon, size: 44)
-                        TextField("Name, for example Kitchen", text: $name)
-                            .font(.title3)
-                    }
-                }
-
-                Section("Icon") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 10)], spacing: 10) {
-                        ForEach(RoomIcon.all, id: \.self) { symbol in
-                            Button {
-                                icon = symbol
-                                pickedIcon = true
-                            } label: {
-                                Image(systemName: symbol)
-                                    .font(.title3)
-                                    .frame(width: 46, height: 46)
-                                    .foregroundStyle(icon == symbol ? Color.white : Color.primary)
-                                    .background(icon == symbol ? Color.accentColor : Color.secondary.opacity(0.12),
-                                                in: Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(symbol.replacingOccurrences(of: ".", with: " "))
-                            .accessibilityAddTraits(icon == symbol ? .isSelected : [])
+                Group {
+                    Section {
+                        HStack(spacing: 14) {
+                            RoomIconBadge(icon: icon, size: 44)
+                            TextField("Name, for example Kitchen", text: $name)
+                                .font(.title3)
                         }
                     }
-                    .padding(.vertical, 6)
+
+                    Section("Icon") {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 10)], spacing: 10) {
+                            ForEach(RoomIcon.all, id: \.self) { symbol in
+                                Button {
+                                    icon = symbol
+                                    pickedIcon = true
+                                } label: {
+                                    Image(systemName: symbol)
+                                        .font(.title3)
+                                        .frame(width: 46, height: 46)
+                                        .foregroundStyle(icon == symbol ? Color.white : Color.primary)
+                                        .background(icon == symbol ? Color.accentColor : Color.secondary.opacity(0.12),
+                                                    in: Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(symbol.replacingOccurrences(of: ".", with: " "))
+                                .accessibilityAddTraits(icon == symbol ? .isSelected : [])
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
                 }
+                .appRowBackground()
             }
             .formStyle(.grouped)
+            .readableWidth()
+            .appBackground(glow: false)
             .navigationTitle(room == nil ? "New Room" : "Edit Room")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

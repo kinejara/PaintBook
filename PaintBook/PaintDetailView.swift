@@ -21,62 +21,67 @@ struct PaintDetailView: View {
 
     private var details: some View {
         List {
-            Section {
-                header
-                    .listRowInsets(EdgeInsets())
-            }
-
-            Section("Color") {
-                LabeledContent("Hex") {
-                    HStack(spacing: 10) {
-                        Text(paint.swatchRGB.hex).monospaced()
-                        CopyButton(text: paint.swatchRGB.hex)
-                    }
+            Group {
+                Section {
+                    header
+                        .listRowInsets(EdgeInsets())
                 }
-                LabeledContent("RGB") {
-                    HStack(spacing: 10) {
-                        Text(paint.swatchRGB.rgbText).monospaced()
-                        CopyButton(text: paint.swatchRGB.rgbText)
-                    }
-                }
-            }
 
-            Section("Details") {
-                LabeledContent("Brand", value: display(paint.brand))
-                LabeledContent("Code") {
-                    HStack(spacing: 10) {
-                        Text(display(paint.code))
-                        if !paint.code.isEmpty { CopyButton(text: paint.code) }
-                    }
-                }
-                LabeledContent("Room", value: paint.room?.displayName ?? "—")
-                LabeledContent("Added", value: paint.createdAt.formatted(date: .abbreviated, time: .omitted))
-            }
-
-            if !paint.photos.isEmpty {
-                Section("Photos") {
-                    ScrollView(.horizontal) {
+                Section("Color") {
+                    LabeledContent("Hex") {
                         HStack(spacing: 10) {
-                            ForEach(paint.sortedPhotos) { photo in
-                                PhotoThumbnail(data: photo.data, size: 160)
-                            }
+                            Text(paint.swatchRGB.hex).monospaced()
+                            CopyButton(text: paint.swatchRGB.hex)
                         }
-                        .padding(.vertical, 4)
                     }
-                    .scrollIndicators(.hidden)
+                    LabeledContent("RGB") {
+                        HStack(spacing: 10) {
+                            Text(paint.swatchRGB.rgbText).monospaced()
+                            CopyButton(text: paint.swatchRGB.rgbText)
+                        }
+                    }
                 }
-            }
 
-            if !paint.notes.isEmpty {
-                Section("Notes") {
-                    Text(paint.notes)
+                Section("Details") {
+                    LabeledContent("Brand", value: display(paint.brand))
+                    LabeledContent("Code") {
+                        HStack(spacing: 10) {
+                            Text(display(paint.code))
+                            if !paint.code.isEmpty { CopyButton(text: paint.code) }
+                        }
+                    }
+                    LabeledContent("Room", value: paint.room?.displayName ?? "—")
+                    LabeledContent("Added", value: paint.createdAt.formatted(date: .abbreviated, time: .omitted))
                 }
-            }
 
-            ShareSection(text: paint.shareSummary,
-                         title: paint.displayName,
-                         paints: [paint.snapshot])
+                if !paint.photos.isEmpty {
+                    Section("Photos") {
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 10) {
+                                ForEach(paint.sortedPhotos) { photo in
+                                    PhotoThumbnail(data: photo.data, size: 160)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                        .scrollIndicators(.hidden)
+                    }
+                }
+
+                if !paint.notes.isEmpty {
+                    Section("Notes") {
+                        Text(paint.notes)
+                    }
+                }
+
+                ShareSection(text: paint.shareSummary,
+                             title: paint.displayName,
+                             paints: [paint.snapshot])
+            }
+            .appRowBackground()
         }
+        .readableWidth()
+        .appBackground(glow: false)
         .navigationTitle(paint.displayName)
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline) // the header already shows the name large
@@ -105,11 +110,15 @@ struct PaintDetailView: View {
                     .font(.title3)
                     .opacity(0.85)
             }
-            HStack(spacing: 8) {
-                InfoChip(text: paint.sheen.rawValue)
-                InfoChip(text: paint.base.rawValue)
-                if let room = paint.room {
-                    InfoChip(text: room.displayName, systemImage: room.icon)
+            // All chips on one row when they fit, otherwise the room drops to its own line.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    finishChips
+                    roomChip
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) { finishChips }
+                    roomChip
                 }
             }
             .padding(.top, 6)
@@ -118,6 +127,19 @@ struct PaintDetailView: View {
         .padding(20)
         .frame(maxWidth: .infinity, minHeight: 260, alignment: .bottomLeading)
         .background(paint.swatch)
+    }
+
+    @ViewBuilder
+    private var finishChips: some View {
+        InfoChip(text: paint.sheen.rawValue)
+        InfoChip(text: paint.base.rawValue)
+    }
+
+    @ViewBuilder
+    private var roomChip: some View {
+        if let room = paint.room {
+            InfoChip(text: room.displayName, systemImage: room.icon)
+        }
     }
 
     private func display(_ value: String) -> String {

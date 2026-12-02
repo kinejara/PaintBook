@@ -37,35 +37,40 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Picker("Sheen", selection: $defaultSheen) {
-                        ForEach(Sheen.allCases) { Text($0.rawValue).tag($0) }
+                Group {
+                    Section {
+                        Picker("Sheen", selection: $defaultSheen) {
+                            ForEach(Sheen.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        Picker("Base", selection: $defaultBase) {
+                            ForEach(PaintBase.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                    } header: {
+                        Text("New Paints")
+                    } footer: {
+                        Text("Pre-selected when you add a paint.")
                     }
-                    Picker("Base", selection: $defaultBase) {
-                        ForEach(PaintBase.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                } header: {
-                    Text("New Paints")
-                } footer: {
-                    Text("Pre-selected when you add a paint.")
-                }
 
-                Section("Paint List") {
-                    Picker("Sort By", selection: $paintSort) {
-                        ForEach(PaintSort.allCases) { Text($0.rawValue).tag($0) }
+                    Section("Paint List") {
+                        Picker("Sort By", selection: $paintSort) {
+                            ForEach(PaintSort.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }
-                }
 
-                Section("PDF Export") {
-                    Picker("Paper Size", selection: $paperSize) {
-                        ForEach(PaperSize.allCases) { Text($0.rawValue).tag($0) }
+                    Section("PDF Export") {
+                        Picker("Paper Size", selection: $paperSize) {
+                            ForEach(PaperSize.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }
-                }
 
-                dataSection
-                aboutSection
+                    dataSection
+                    aboutSection
+                }
+                .appRowBackground()
             }
             .formStyle(.grouped)
+            .readableWidth()
+            .appBackground()
             .navigationTitle("Settings")
             .fileExporter(isPresented: $isExporting,
                           document: exportFile,
@@ -86,7 +91,7 @@ struct SettingsView: View {
             } message: {
                 Text("\(pendingSummary)\n\n“Replace Everything” deletes your current paints and rooms first.")
             }
-            .alert("PaintBook", isPresented: Binding(
+            .alert("Recoat", isPresented: Binding(
                 get: { message != nil },
                 set: { if !$0 { message = nil } }
             )) {
@@ -134,7 +139,7 @@ struct SettingsView: View {
         do {
             exportFile = ExportFile(data: try LibraryBackup.makeBackup(from: modelContext))
             exportType = .json
-            exportName = "PaintBook Backup \(Date.now.formatted(.iso8601.year().month().day()))"
+            exportName = "Recoat Backup \(Date.now.formatted(.iso8601.year().month().day()))"
             isExporting = true
         } catch {
             message = "Couldn't create the backup: \(error.localizedDescription)"
@@ -144,7 +149,7 @@ struct SettingsView: View {
     private func exportCSV() {
         exportFile = ExportFile(data: Data(LibraryBackup.makeCSV(from: paints).utf8))
         exportType = .commaSeparatedText
-        exportName = "PaintBook Paints"
+        exportName = "Recoat Paints"
         isExporting = true
     }
 

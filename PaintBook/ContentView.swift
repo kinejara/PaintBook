@@ -19,7 +19,8 @@ struct ContentView: View {
     @State private var roomFilter: Room?
     @State private var sheenFilter: Sheen?
     @AppStorage(SettingsKey.paintSort) private var paintSort: PaintSort = .newest
-    @AppStorage(SettingsKey.paintLayout) private var layout: PaintLayout = .grid
+    @AppStorage(SettingsKey.paintLayout) private var layout: PaintLayout = .stack
+    @State private var listWidth: CGFloat = 0
 
     private var isFiltering: Bool {
         roomFilter != nil || sheenFilter != nil
@@ -40,12 +41,14 @@ struct ContentView: View {
         NavigationViewWrapper {
             Group {
                 switch layout {
+                case .stack: chipStack
                 case .grid: cardGrid
                 case .list: paintList
                 }
             }
             .animation(.snappy, value: filteredPaints.map(\.persistentModelID))
             .overlay { emptyState }
+            .appBackground()
             .navigationTitle("Paints")
             .searchable(text: $searchText, prompt: "Name, brand, code or room")
 #if os(macOS)
@@ -90,6 +93,53 @@ struct ContentView: View {
         }
     }
 
+    /// Paint chips stacked like a store fan deck: each card overlaps the one above it,
+    /// leaving that card's top strip (name, brand, code) visible.
+    /// On wide screens (an unfolded iPhone Duo, iPad, Mac) the paints are split into
+    /// several stacks side by side, so each chip keeps a paint-chip shape.
+    private var chipStack: some View {
+        let paints = filteredPaints.live
+        let columns = PaintChip.columnCount(forWidth: listWidth)
+        let perColumn = max(1, Int((Double(paints.count) / Double(columns)).rounded(.up)))
+        let stacks = stride(from: 0, to: paints.count, by: perColumn).map {
+            Array(paints[$0..<min($0 + perColumn, paints.count)])
+        }
+        return ScrollView {
+            HStack(alignment: .top, spacing: 20) {
+                ForEach(Array(stacks.enumerated()), id: \.offset) { _, stack in
+                    chipColumn(stack)
+                }
+                // Keep columns the same width when the last one has fewer chips.
+                ForEach(stacks.count..<max(columns, stacks.count), id: \.self) { _ in
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 12)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
+    }
+
+    private func chipColumn(_ paints: [Paint]) -> some View {
+        VStack(spacing: -PaintChip.overlap) {
+            ForEach(Array(paints.enumerated()), id: \.element.persistentModelID) { index, paint in
+                NavigationLink {
+                    PaintDetailView(paint: paint)
+                } label: {
+                    PaintChip(paint: paint)
+                }
+                .buttonStyle(ChipPressStyle())
+                .zIndex(Double(index)) // later chips sit on top of earlier ones
+                .contextMenu {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        withAnimation { modelContext.delete(paint) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+
     private var cardGrid: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
@@ -115,14 +165,17 @@ struct ContentView: View {
 
     private var paintList: some View {
         List {
-            ForEach(filteredPaints) { paint in
-                NavigationLink {
-                    PaintDetailView(paint: paint)
-                } label: {
-                    PaintRow(paint: paint)
+            Group {
+                ForEach(filteredPaints) { paint in
+                    NavigationLink {
+                        PaintDetailView(paint: paint)
+                    } label: {
+                        PaintRow(paint: paint)
+                    }
                 }
+                .onDelete(perform: deletePaints)
             }
-            .onDelete(perform: deletePaints)
+            .appRowBackground()
         }
     }
 

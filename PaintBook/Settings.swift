@@ -16,6 +16,7 @@ enum SettingsKey {
 }
 
 enum PaintLayout: String, CaseIterable, Identifiable {
+    case stack = "Chip Stack"
     case grid = "Cards"
     case list = "List"
 
@@ -23,6 +24,7 @@ enum PaintLayout: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
+        case .stack: "rectangle.stack"
         case .grid: "square.grid.2x2"
         case .list: "list.bullet"
         }

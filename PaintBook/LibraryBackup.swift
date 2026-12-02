@@ -19,9 +19,9 @@ enum LibraryBackup {
         var errorDescription: String? {
             switch self {
             case .unreadable:
-                "This file isn't a PaintBook backup."
+                "This file isn't a Recoat backup."
             case .newerVersion(let version):
-                "This backup was made by a newer version of PaintBook (format \(version)). Update the app to restore it."
+                "This backup was made by a newer version of Recoat (format \(version)). Update the app to restore it."
             }
         }
     }

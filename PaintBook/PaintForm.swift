@@ -49,23 +49,28 @@ struct PaintForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    previewCard
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
-                detailsSection
-                colorSection
-                photosSection
-                roomSection
+                Group {
+                    Section {
+                        previewCard
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                    detailsSection
+                    colorSection
+                    photosSection
+                    roomSection
 
-                Section("Notes") {
-                    TextField("Where it's used, how many coats, where you bought it…",
-                              text: $notes, axis: .vertical)
-                        .lineLimit(3...8)
+                    Section("Notes") {
+                        TextField("Where it's used, how many coats, where you bought it…",
+                                  text: $notes, axis: .vertical)
+                            .lineLimit(3...8)
+                    }
                 }
+                .appRowBackground()
             }
             .formStyle(.grouped)
+            .readableWidth()
+            .appBackground(glow: false)
             .navigationTitle(paint == nil ? "New Paint" : "Edit Paint")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
